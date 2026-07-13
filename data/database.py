@@ -194,6 +194,49 @@ class Database:
         ''', (parent_name, sub_name))
         self.conn.commit()
 
+    def rename_parent_category(self, old_name, new_name):
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            UPDATE categories SET parent_name = ? WHERE parent_name = ?
+        ''', (new_name, old_name))
+        cursor.execute('''
+            UPDATE records SET parent_category = ? WHERE parent_category = ?
+        ''', (new_name, old_name))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def rename_sub_category(self, parent_name, old_name, new_name):
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            UPDATE categories SET name = ? WHERE parent_name = ? AND name = ?
+        ''', (new_name, parent_name, old_name))
+        cursor.execute('''
+            UPDATE records SET sub_category = ? WHERE parent_category = ? AND sub_category = ?
+        ''', (new_name, parent_name, old_name))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete_parent_category(self, parent_name):
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            UPDATE records
+            SET parent_category = '其他支出', sub_category = '未分类'
+            WHERE parent_category = ?
+        ''', (parent_name,))
+        cursor.execute('''
+            DELETE FROM categories WHERE parent_name = ?
+        ''', (parent_name,))
+        self.conn.commit()
+
+    def add_parent_category(self, parent_name):
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            INSERT OR IGNORE INTO categories (parent_name, name)
+            VALUES (?, '未分类')
+        ''', (parent_name,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
     def update_record(self, record_id, amount, parent_category, sub_category, record_time, note=''):
         cursor = self.conn.cursor()
         cursor.execute('''
